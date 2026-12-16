@@ -1,0 +1,302 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Creo AI Bridge</title>
+<script src="creojs.js"></script>
+<script type="text/creojs" id="bridge.creojs">
+var BRLOG = [];
+function brS () { return pfcGetCurrentSession (); }
+function brLog (k, v) { BRLOG.push (k + ":" + String (v)); if (BRLOG.length > 50) BRLOG.shift (); }
+function brSeq (o) {
+  var out = [];
+  if (!o) { return out; }
+  try { var n = o.length; if (typeof n === "number") { for (var i = 0; i < n; i++) { out.push (o[i]); } return out; } } catch (e) {}
+  try { var n2 = o.Count; for (var j = 1; j <= n2; j++) { out.push (o.Item (j)); } } catch (e2) {}
+  return out;
+}
+function brModel (spec) {
+  var S = brS ();
+  if (!spec || spec === "active" || spec === "*") {
+    var m = S.GetActiveModel ();
+    if (!m) { throw new Error ("no active model"); }
+    return m;
+  }
+  var mm = null;
+  var specs = [spec];
+  if (String (spec).indexOf (".") < 0) { specs.push (String (spec) + ".prt"); }
+  var types = [];
+  try { types = [pfcModelType.MDL_PART, pfcModelType.MDL_ASSEMBLY]; } catch (eT) { types = []; }
+  for (var k = 0; k < specs.length && !mm; k++) {
+    // 1 参 GetModel 会报 "takes 2 arguments"，必须先试 2 参形式
+    for (var q = 0; q < types.length && !mm; q++) {
+      try { mm = S.GetModel (specs[k], types[q]); } catch (e1) {}
+    }
+    try { if (!mm) { mm = S.GetModel (specs[k]); } } catch (e2) {}
+    if (!mm) { try { mm = S.GetModelFromFileName (specs[k]); } catch (e3) {} }
+  }
+  if (!mm) { throw new Error ("model not found: " + spec); }
+  return mm;
+}
+function brModelInfo (m) {
+  var o = { name: null, full: null, descr: null, type: null };
+  try { o.name = String (m.FileName); } catch (e) {}
+  try { o.full = String (m.FullName); } catch (e) {}
+  try { o.descr = String (m.Descr); } catch (e) {}
+  try { o.type = String (m.Discr || m.Type || ""); } catch (e) {}
+  return o;
+}
+function brDiscrName (d) {
+  try {
+    if (d === pfcParamValueType.PARAM_DOUBLE) { return "double"; }
+    if (d === pfcParamValueType.PARAM_INTEGER) { return "int"; }
+    if (d === pfcParamValueType.PARAM_BOOLEAN) { return "bool"; }
+    if (d === pfcParamValueType.PARAM_STRING) { return "string"; }
+    if (d === pfcParamValueType.PARAM_NOTE) { return "note"; }
+  } catch (e) { return "unknown:" + String (d); }
+  return "unknown:" + String (d);
+}
+function brVal (pv) {
+  var d = brDiscrName (pv.discr);
+  var v = null;
+  try {
+    if (d === "double") { v = pv.DoubleValue; }
+    else if (d === "int") { v = pv.IntValue; }
+    else if (d === "bool") { v = pv.BoolValue; }
+    else if (d === "string") { v = pv.StringValue; }
+    else if (d === "note") { v = pv.NoteId; }
+  } catch (e) { return { type: d, value: null, error: String (e) }; }
+  return { type: d, value: v };
+}
+function brMakeVal (type, value) {
+  var t = type || "double";
+  var pv = null;
+  var how = "";
+  if (t === "double") { pv = pfcCreateDoubleParamValue (Number (value)); how = "pfcCreateDoubleParamValue"; }
+  else if (t === "int") { pv = pfcCreateIntParamValue (Math.round (Number (value))); how = "pfcCreateIntParamValue"; }
+  else if (t === "bool") { pv = pfcCreateBoolParamValue ((value === true || value === "true" || value === 1)); how = "pfcCreateBoolParamValue"; }
+  else { pv = pfcCreateStringParamValue (String (value)); how = "pfcCreateStringParamValue"; }
+  return { pv: pv, how: how, discr: brDiscrName (pv.discr) };
+}
+function brParamList (m) {
+  var ps = brSeq (m.ListParams ());
+  var out = [];
+  for (var i = 0; i < ps.length; i++) {
+    var p = ps[i];
+    var item = { name: null, value: null, type: null };
+    try { item.name = String (p.Name || p.Symbol); } catch (e) {}
+    try { var v = brVal (p.Value); item.type = v.type; item.value = v.value; } catch (e2) { item.error = String (e2); }
+    out.push (item);
+  }
+  return out;
+}
+function brInfo () {
+  var S = brS ();
+  var out = { ok: true, api: 1 };
+  try { out.prodir = String (S.GetEnvironmentVariable ("PRO_DIRECTORY")); } catch (e) { out.prodir = "ERR:" + e; }
+  try { out.user = String (S.GetEnvironmentVariable ("USERNAME")); } catch (e2) {}
+  try { var m = S.GetActiveModel (); out.activeModel = m ? String (m.FileName) : null; } catch (e3) { out.activeModel = "ERR:" + e3; }
+  try { out.creoVersion = String (pfcGetProEVersion ()); } catch (e4) {}
+  try { out.buildCode = String (pfcGetProEBuildCode ()); } catch (e5) {}
+  out.log = BRLOG.slice (-10);
+  return out;
+}
+function brProbe () {
+  var out = { ok: true };
+  var names = ["pfcCreate", "pfcGetCurrentSession", "pfcParamValueType", "pfcExportType", "pfcParamValue", "pfcSession", "pfcGetProEVersion"];
+  for (var i = 0; i < names.length; i++) { try { out[names[i]] = typeof eval (names[i]); } catch (e) { out[names[i]] = "ERR"; } }
+  try { var ks = []; for (var k in pfcParamValueType) { ks.push (k + "=" + String (pfcParamValueType[k])); } out.paramValueType = ks; } catch (e2) { out.paramValueType = "ERR:" + e2; }
+  try { var es = []; for (var k2 in pfcExportType) { if (String (k2).indexOf ("STEP") >= 0 || String (k2).indexOf ("IGES") >= 0 || String (k2).indexOf ("STL") >= 0) { es.push (k2); } } out.exportType = es; } catch (e3) { out.exportType = "ERR:" + e3; }
+  return out;
+}
+function brDispatch (body) {
+  var op = body.op || "info";
+  var S = brS ();
+  if (op === "info") { return brInfo (); }
+  if (op === "ping") { return { ok: true, pong: Date.now () }; }
+  if (op === "probe") { return brProbe (); }
+  if (op === "list_models") {
+    var ms = brSeq (S.ListModels ());
+    var arr = [];
+    for (var i = 0; i < ms.length; i++) { arr.push (brModelInfo (ms[i])); }
+    return { ok: true, models: arr };
+  }
+  if (op === "create_part") {
+    var p = S.CreatePart (String (body.name));
+    return { ok: true, model: brModelInfo (p) };
+  }
+  if (op === "open") {
+    var fp = String (body.path).replace (/\\/g, "/");
+    var desc = pfcModelDescriptor.CreateFromFileName (fp);
+    var om = null, via = "none";
+    try { om = S.RetrieveModel (desc); via = "RetrieveModel"; }
+    catch (e1) {
+      try { om = S.RetrieveModelWithOpts (desc, null); via = "RetrieveModelWithOpts"; }
+      catch (e2) { return { ok: false, error: String (e2) + " | " + String (e1) }; }
+    }
+    return { ok: true, via: via, model: brModelInfo (om) };
+  }
+  if (op === "params") {
+    var pm = brModel (body.model);
+    return { ok: true, model: brModelInfo (pm), params: brParamList (pm) };
+  }
+  if (op === "param_get") {
+    var gm = brModel (body.model);
+    var gp = gm.GetParam (String (body.name));
+    var gv = brVal (gp.Value);
+    return { ok: true, name: String (body.name), type: gv.type, value: gv.value };
+  }
+  if (op === "param_set") {
+    var sm = brModel (body.model);
+    var val = brMakeVal (body.type || "double", body.value);
+    var target = null;
+    var created = false;
+    try { target = sm.GetParam (String (body.name)); } catch (e4) { target = null; }
+    if (!target) { target = sm.CreateParam (String (body.name), val.pv); created = true; }
+    else { target.Value = val.pv; }
+    var rb = brVal (sm.GetParam (String (body.name)).Value);
+    return { ok: true, name: String (body.name), created: created, how: val.how, discr: val.discr, readback: rb };
+  }
+  if (op === "regen") {
+    var rm = brModel (body.model);
+    var t0 = Date.now ();
+    var res = rm.Regenerate ();
+    return { ok: true, ms: Date.now () - t0, result: String (res) };
+  }
+  if (op === "save") {
+    var svm = brModel (body.model);
+    var t1 = Date.now ();
+    var sres = svm.Save ();
+    return { ok: true, ms: Date.now () - t1, result: String (sres), model: brModelInfo (svm) };
+  }
+  if (op === "export_step") {
+    var em = brModel (body.model);
+    var ep = String (body.path).replace (/\\/g, "/");
+    var t2 = Date.now ();
+    var eres;
+    try { eres = em.ExportIntf3D (ep, pfcExportType.EXPORT_STEP, String (body.profile || "")); }
+    catch (e5) { eres = em.ExportIntf3D (ep, pfcExportType.EXPORT_STEP); }
+    return { ok: true, ms: Date.now () - t2, result: String (eres), path: ep };
+  }
+  if (op === "mass_props") {
+    var mm2 = brModel (body.model);
+    var mp = mm2.GetMassProperty ();
+    var o = { ok: true };
+    try { o.volume = mp.Volume; } catch (e6) {}
+    try { o.mass = mp.Mass; } catch (e7) {}
+    try { o.density = mp.Density; } catch (e8) {}
+    try { o.area = mp.SurfaceArea; } catch (e9) {}
+    try { o.units = String (mp.Units); } catch (e10) {}
+    return o;
+  }
+  if (op === "mass_props2") {
+    var qm = brModel (body.model);
+    var qdens = (body.density === undefined || body.density === null) ? 1.0 : Number (body.density);
+    var qopt = body.density_opt === "always" ? pfcMPDensityUse.MP_DENSITY_USE_ALWAYS : pfcMPDensityUse.MP_DENSITY_USE_IF_MISSING;
+    var mp = qm.GetMassPropertyWithDensity (null, qopt, qdens);
+    return { ok: true, volume: mp.Volume, mass: mp.Mass, density: mp.Density, area: mp.SurfaceArea };
+  }
+  if (op === "copy_model") {
+    var cm = brModel (body.model);
+    var ncm = cm.CopyAndRetrieve (String (body.new_name));
+    return { ok: true, model: brModelInfo (ncm) };
+  }
+  if (op === "import_feature") {
+    var im = brModel (body.model);
+    var ipath = String (body.path).replace (/\\/g, "/");
+    var r = { ok: true, model: brModelInfo (im), path: ipath, mode: String (body.mode || "add") };
+    var dens = (body.density === undefined || body.density === null) ? 1.0 : Number (body.density);
+    var densOpt = body.density_opt === "always" ? pfcMPDensityUse.MP_DENSITY_USE_ALWAYS : pfcMPDensityUse.MP_DENSITY_USE_IF_MISSING;
+    try {
+      var m0 = im.GetMassPropertyWithDensity (null, densOpt, dens);
+      r.V0 = { volume: m0.Volume, mass: m0.Mass, area: m0.SurfaceArea };
+    } catch (e) { r.V0Err = String (e); }
+    try {
+      var attr = pfcImportFeatAttr.Create ();
+      attr.MakeSolid = (body.make_solid !== false);
+      attr.JoinSurfs = (body.join_surfs !== false);
+      attr.Operation = (String (body.mode || "add").toLowerCase () === "cut") ? pfcOperationType.CUT_OPERATION : pfcOperationType.ADD_OPERATION;
+      var stp = pfcIntfStep.Create (ipath);
+      var feat = im.CreateImportFeat (stp, null, attr);
+      r.importOk = true;
+      r.regen = String (im.Regenerate ());
+      var m1 = im.GetMassPropertyWithDensity (null, densOpt, dens);
+      r.V1 = { volume: m1.Volume, mass: m1.Mass, area: m1.SurfaceArea };
+      r.deltaV = m0.Volume - m1.Volume;
+    } catch (e2) { r.importErr = String (e2); }
+    return r;
+  }
+  if (op === "call") {
+    var obj = null;
+    if (body.target === "session") { obj = S; }
+    else if (body.target === "model") { obj = brModel (body.model); }
+    else if (body.target === "solid") { obj = brModel (body.model); }
+    else { obj = brModel (body.model); }
+    var args = body.args || [];
+    if (!obj[body.method]) { return { ok: false, error: "no such method " + body.method }; }
+    var rr = obj[body.method].apply (obj, args);
+    var sres2;
+    try { sres2 = (rr === undefined || rr === null) ? String (rr) : String (rr); } catch (e11) { sres2 = "?"; }
+    return { ok: true, result: sres2 };
+  }
+  if (op === "eval") {
+    var r = eval (String (body.src));
+    var outv;
+    try { outv = JSON.parse (JSON.stringify (r)); } catch (e12) { outv = String (r); }
+    return { ok: true, result: outv };
+  }
+  return { ok: false, error: "unknown op " + op };
+}
+function bridgeStart (port) {
+  if (isWebServerStarted ()) { return { started: true, port: getWebServerPort (), already: true }; }
+  startWebServer (port);
+  return { started: isWebServerStarted (), port: getWebServerPort () };
+}
+function bridgeApi () {
+  try { removeServerHandler ("/api"); } catch (e0) {}
+  addServerHandler ("/api", function (req, resp) {
+    var out;
+    try {
+      var body = req.body ? JSON.parse (req.body) : {};
+      out = brDispatch (body);
+    } catch (ex) {
+      out = { ok: false, error: String (ex), stack: String (ex && ex.stack ? ex.stack : "").slice (0, 400) };
+    }
+    resp.writeHead (200, "OK", { "Content-type": "application/json" });
+    resp.end (JSON.stringify (out));
+  }, RequestMethod.POST);
+  return { api: true, port: getWebServerPort () };
+}
+</script>
+</head>
+<body>
+<h2>Creo AI Bridge v1</h2>
+<pre id="log">booting...</pre>
+<script>
+function log (m) { document.getElementById ("log").textContent += "\n" + m; }
+function report (o) {
+  try { fetch ("/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify (o) }).catch (function () {}); } catch (e) {}
+}
+function pollCmd () {
+  fetch ("/cmd", { cache: "no-store" }).then (function (r) { return r.json (); }).then (function (d) {
+    if (d && d.cmd === "reload") { report ({ stage: "reload", at: Date.now () }); location.reload (); return; }
+    setTimeout (pollCmd, 1200);
+  }).catch (function () { setTimeout (pollCmd, 2000); });
+}
+window.addEventListener ("load", function () {
+  report ({ stage: "page-loaded", href: location.href, hasCreoJS: !!window.CreoJS });
+  report ({ stage: "env-probe", hasExternalPtc: !!(window.external && window.external.ptc), isTop: (window === window.top), outerW: window.outerWidth, innerW: window.innerWidth });
+  log ("page loaded, CreoJS=" + !!window.CreoJS);
+  pollCmd ();
+  if (!window.CreoJS) { return; }
+  try {
+    CreoJS.bridgeStart (8790).then (function (r) {
+        report ({ stage: "server", result: r }); log ("server " + JSON.stringify (r));
+        return CreoJS.bridgeApi ();
+      }).then (function (r) { report ({ stage: "api", result: r }); log ("api " + JSON.stringify (r)); })
+      .catch (function (e) { report ({ stage: "api-error", error: String (e) }); log ("error " + String (e)); });
+  } catch (e2) { report ({ stage: "boot-error", error: String (e2) }); log ("boot error " + String (e2)); }
+});
+</script>
+</body>
+</html>
