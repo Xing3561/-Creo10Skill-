@@ -1,0 +1,2 @@
+# 允许提交空白 Issue；安全漏洞请不要走公开 Issue，改用 GitHub 私密漏洞报告（见 技能与文档/SECURITY.md）。
+blank_issues_enabled: true

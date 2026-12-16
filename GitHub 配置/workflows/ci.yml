@@ -1,0 +1,59 @@
+# 若要在 GitHub Actions 中启用：请把本文件放到仓库的 .github/workflows/ci.yml
+# （GitHub 只会自动读取根目录 .github/，详见 技能与文档/installation.md 第 8 节）。
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-tests:
+    name: Offline tests (Python ${{ matrix.python-version }})
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Offline gate invariants (11 checks, no Creo needed)
+        run: python 测试/tests.py offline
+
+      - name: MCP stdio smoke test (9 checks; live assertions SKIP without bridge)
+        run: python 测试/test_mcp.py
+
+      - name: Byte-compile Python sources
+        run: python -m compileall -q "MCP 服务源码" "测试" "桥与页面" "脚本" "几何与验证配方"
+
+      - name: Repository hygiene checks (JSON, YAML, Markdown links, secrets)
+        run: |
+          python -m pip install --disable-pip-version-check pyyaml
+          python 脚本/check-repo.py
+
+      - name: Confirm no tracked build/runtime artifacts
+        shell: pwsh
+        run: |
+          $bad = git ls-files |
+            Where-Object { $_ -match '__pycache__|\.pyc$|^out/|^logs/|^桥与页面/web/creojs\.js|^桥与页面/cmd\.txt|^DSH Bundle/cordis\.patch\.yml$|^\.venv/' }
+          if ($bad) {
+            Write-Error ("Unexpected tracked files:`n" + ($bad -join "`n"))
+            exit 1
+          }
+          Write-Host "No generated/runtime artifacts are tracked."

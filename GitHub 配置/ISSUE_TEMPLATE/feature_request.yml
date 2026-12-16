@@ -1,0 +1,68 @@
+name: "功能请求"
+description: "提出新功能、新配方或文档改进建议"
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先看 `技能与文档/limitations.md` 与 `技能与文档/CHANGELOG.md`：本 POC 的硬边界（如原生特征、出图、J-Link、并发）
+        目前不支持。描述需求时请聚焦**问题与使用场景**，不需要一次性给出实现方案。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: "要解决的问题"
+      description: "你现在的什么工作流受阻？为什么现有工具不够？"
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "建议的方案 / 期望的行为"
+      description: "可以是新的工具、参数、几何配方、回执字段、文档或脚本改进。"
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "考虑过的替代方案"
+      description: "例如用现有 `step_file` 配方绕过、手动在 Creo 里操作等。"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: "相关领域"
+      options:
+        - "MCP 工具 / 回执与门禁"
+        - "几何配方 / STEP 体检"
+        - "Creo.JS 桥"
+        - "DSH bundle / Skill"
+        - "安装脚本 / 测试 / CI"
+        - "文档"
+        - "其他"
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: "补充信息"
+      description: "Creo 版本、使用场景限制、参考链接等。请勿包含敏感信息。"
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: "提交前确认"
+      options:
+        - label: "我已搜索现有 Issues，确认没有重复提出该需求。"
+          required: true
+        - label: "我理解这是单机单用户的 POC，维护者不承诺发布时间或生产级支持。"
+          required: true

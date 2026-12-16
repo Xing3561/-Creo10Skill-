@@ -1,0 +1,105 @@
+name: "Bug 报告"
+description: "报告可复现的缺陷、错误回执或脚本问题（请先脱敏）"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请确认：
+        - 已阅读 `技能与文档/SECURITY.md` 与 `技能与文档/limitations.md`，不是已知限制或安全问题；
+        - 贴出的日志/回执已去掉真实用户名、本机路径、客户资料、密钥与许可证信息。
+        安全问题请走 GitHub Security Advisories，不要在这里公开。
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: "问题描述"
+      description: "实际发生了什么？与期望有什么不同？"
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: "复现步骤"
+      description: "给出最小可复现步骤，例如调用了哪个工具、传了什么参数、模型从哪里来（不要上传敏感模型）。"
+      placeholder: |
+        1. 运行 mcp__creo10__connect_session ...
+        2. 调用 mcp__creo10__create_feature ...
+        3. 看到 ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: receipt
+    attributes:
+      label: "回执 / 错误信息（已脱敏）"
+      description: "优先贴 status、verification[]、gate、error、recovery 和 trace 路径（路径请替换占位符）。"
+      render: json
+    validations:
+      required: false
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: "受影响组件"
+      options:
+        - "MCP 服务 / 工具 / 门禁（MCP 服务源码/）"
+        - "Creo.JS 桥 / 静态服务（桥与页面/）"
+        - "几何配方 / STEP 体检（几何与验证配方/）"
+        - "DSH carrier bundle（DSH Bundle/）"
+        - "Skill / 文档（技能与文档/）"
+        - "安装脚本 / CI / 其他"
+        - "不确定"
+    validations:
+      required: true
+
+  - type: input
+    id: creo-version
+    attributes:
+      label: "Creo 版本与 build"
+      placeholder: "例如 Creo Parametric 10.0 / build 2023073"
+    validations:
+      required: true
+
+  - type: input
+    id: dsh-version
+    attributes:
+      label: "DeepSeek Harness 版本（如适用）"
+      placeholder: "例如 DSH 0.x / 桌面客户端版本 / commit"
+    validations:
+      required: false
+
+  - type: input
+    id: python-env
+    attributes:
+      label: "Python / 依赖版本"
+      placeholder: "例如 Python 3.12.14、cadquery 2.8.0（请勿贴 token 或内网地址）"
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: "操作系统"
+      placeholder: "例如 Windows 11 23H2"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "相关日志 / 截图 / 其他上下文（已脱敏）"
+      description: "可附上 `CREO10_LOG` 下相关运行记录或 `bridge_report.jsonl` 尾部；请先移除本机路径等敏感信息。"
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: "提交前确认"
+      options:
+        - label: "我已确认这不是安全问题，且内容已脱敏，不含密钥、真实用户名、客户资料等敏感信息。"
+          required: true
