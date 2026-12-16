@@ -1,0 +1,39 @@
+# 运行时产物
+out/
+logs/
+*.prt
+*.prt.*
+*.stp
+*.step
+*.stl
+*.jsonl
+
+# 证据/报告
+reports/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 本机生成的 DSH carrier bundle 配置（由 cordis.patch.template.yml 渲染，含本机路径）
+DSH Bundle/cordis.patch.yml
+
+# PTC 运行时与桥运行期文件（不随仓库分发）
+桥与页面/web/creojs.js
+桥与页面/cmd.txt
+
+# 本机环境
+.env
+*.local.yml
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# DSH / office 工作区缓存
+.dsh-ppt/
+.dsh-vision-router/
