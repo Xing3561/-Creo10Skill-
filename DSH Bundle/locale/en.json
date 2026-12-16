@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Creo 10 Automation",
+    "description": "Creo Parametric 10 inside DeepSeek Harness over MCP: mass properties, model copies, additive/subtractive imports, parameter edits with regeneration, STEP export — every step gated by verification.",
+    "detail": "docs/DETAIL.md"
+  }
+}

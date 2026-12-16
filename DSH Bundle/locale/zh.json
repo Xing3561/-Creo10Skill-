@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Creo 10 自动化",
+    "description": "通过 MCP 把 Creo Parametric 10 接进 DSH：查询质量属性、复制模型、加料/减料、改参再生、导出 STEP，每一步都带验证与交付门禁。",
+    "detail": "docs/DETAIL.md"
+  }
+}

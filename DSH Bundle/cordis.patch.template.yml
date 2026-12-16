@@ -1,0 +1,52 @@
+# dsh-creo10-mcp — carrier bundle 模板（请勿直接安装本模板）
+#
+# 这个 bundle 不带自己的服务，只插入一行 loader 配置，把 DSH 自带的官方 MCP 客户端
+# （@deepseek-ai/dsh-mcp-client，在 app.asar 内由 loader 解析）指向本仓库的 stdio 服务：
+#
+#   <python> <仓库根>/MCP 服务源码/server.py
+#
+# 用 install-bundle.ps1 从本模板生成本机可用的 cordis.patch.yml 后再安装
+# （生成物在 .gitignore 中，不随仓库分发，避免把本机路径提交上去）：
+#   powershell -ExecutionPolicy Bypass -File 脚本\install-bundle.ps1 -Repo <仓库绝对路径>
+#
+# 占位符：
+#   __PYTHON__  运行 server.py 的解释器（CPython 3.8+，零第三方依赖）
+#   __SERVER__  <repo>/MCP 服务源码/server.py 的绝对路径
+#   __CWD__     <repo>/MCP 服务源码 的绝对路径
+#
+# 前置条件（缺一条就起不来，failOnStartupError: true 会在启动阶段暴露）：
+#   1. __SERVER__ 存在；
+#   2. 调用需要 Creo 的工具前，Creo 10 已启动且 Creo.JS 桥在 127.0.0.1:8790 响应
+#      （connect_session 的 allow_launch=true 会尝试代为冷启动）。
+#
+# 要改超时/重连，不要改这个文件，在 profile 的 cordis.patch.yml 里按 id 覆盖：
+#
+#   - id: creo10-mcp
+#     config:
+#       toolCallTimeoutMs: 300000
+#
+- insert:
+    - id: creo10-mcp
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        # 所有工具名的命名空间：mcp__creo10__...
+        serverName: creo10
+        transport: stdio
+        command: '__PYTHON__'
+        args:
+          - '__SERVER__'
+        cwd: '__CWD__'
+        # Creo 的再生/导出/ModelCheck 是分钟级的，默认 60 s 会被误判超时
+        toolCallTimeoutMs: 180000
+        startupTimeoutMs: 30000
+        # 启动阶段就失败，比"工具突然消失"好排查
+        failOnStartupError: true
+        reconnect:
+          enabled: true
+          initialDelayMs: 500
+          maxDelayMs: 30000
+          maxAttempts: 10
+        env:
+          # 管道必须 UTF-8，否则中文参数会按 cp936 写成乱码字节
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: "1"
