@@ -1,0 +1,6 @@
+# creo10-mcp 的 Python 依赖（只给“几何与验证配方”里的 recipes.py 与 verification.py 用）
+# MCP 服务“MCP 服务源码/server.py”本身零第三方依赖，用任意 Python 3.8+ 即可。
+#
+# 建议 Python 3.10–3.12；本机实测 Python 3.12.14 + cadquery 2.8.0 + cadquery-ocp 7.9.3.1.1。
+# cadquery 会自动带上 cadquery-ocp（OCP）依赖。
+cadquery==2.8.0
